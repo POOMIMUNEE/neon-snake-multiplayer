@@ -1,0 +1,24 @@
+{
+  "name": "Neon Snake Multiplayer",
+  "short_name": "Neon Snake",
+  "description": "เกมงู Real-time Multiplayer เล่นแข่งกับเพื่อนผ่านเว็บเบราว์เซอร์ได้ทันที",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1020",
+  "theme_color": "#0b1020",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
