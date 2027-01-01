@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neon Snake Multiplayer — Level 2</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <div class="title-group">
+        <h1>🐍 NEON SNAKE MULTIPLAYER</h1>
+        <span class="badge">Level 2 · Real-time WebSocket</span>
+      </div>
+      <div class="header-right">
+        <button id="sound-toggle-btn" class="btn-small" type="button" title="เปิด/ปิดเสียงเอฟเฟกต์">🔊 เสียง: เปิด</button>
+        <div class="conn-status">
+          <span id="status-dot" class="status-dot"></span>
+          <span id="status-text">กำลังเชื่อมต่อ...</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- หน้าจอเข้าห้อง (Lobby Entry) -->
+    <section id="entry-panel" class="panel">
+      <h2>เข้าสู่สนามแข่ง</h2>
+      <p class="subtext">ตั้งชื่อของคุณ แล้วสร้างห้องใหม่หรือใส่รหัสห้องเพื่อเล่นกับเพื่อนพร้อมกัน!</p>
+
+      <div class="field">
+        <label for="player-name-input">ชื่อผู้เล่น</label>
+        <input
+          id="player-name-input"
+          type="text"
+          maxlength="20"
+          placeholder="เช่น บอล, แอน, พี่งู..."
+          autocomplete="off"
+        />
+      </div>
+
+      <div class="entry-actions">
+        <button id="create-room-btn" class="btn-primary">สร้างห้องใหม่</button>
+        <div class="divider"><span>หรือ</span></div>
+        <div class="join-row">
+          <input
+            id="room-code-input"
+            type="text"
+            maxlength="6"
+            placeholder="รหัสห้อง (เช่น AB12)"
+            autocomplete="off"
+          />
+          <button id="join-room-btn" class="btn-secondary">เข้าร่วมห้อง</button>
+        </div>
+      </div>
+
+      <p id="entry-error" class="error-text hidden"></p>
+    </section>
+
+    <!-- หน้าจอในห้อง + สนามแข่ง -->
+    <section id="game-section" class="game-layout hidden">
+      <div class="board-column">
+        <div class="room-bar">
+          <div class="room-info">
+            <span class="label">รหัสห้อง</span>
+            <strong id="room-code-display">----</strong>
+          </div>
+          <div class="room-bar-actions">
+            <button id="copy-link-btn" class="btn-small">📋 คัดลอกลิงก์ชวนเพื่อน</button>
+            <button id="leave-room-btn" class="btn-small btn-danger">ออกจากห้อง</button>
+          </div>
+        </div>
+
+        <div id="spectator-banner" class="spectator-banner hidden">
+          👻 คุณชนแล้ว! กำลังดูเพื่อนเล่นต่อจนจบรอบ...
+        </div>
+
+        <div class="board-wrapper">
+          <canvas id="game-canvas" width="528" height="528" aria-label="กระดานเกมงู Multiplayer"></canvas>
+
+          <!-- นับถอยหลัง 5 วินาที -->
+          <div id="countdown-overlay" class="countdown-overlay hidden">
+            <span class="countdown-label">เตรียมพร้อม! ทุกคนเริ่มใน</span>
+            <div id="countdown-number" class="countdown-number">5</div>
+          </div>
+
+          <!-- Overlay ห้องรอเริ่มเกม -->
+          <div id="lobby-overlay" class="overlay">
+            <h2>รอเริ่มเกม</h2>
+            <p id="lobby-hint">ชวนเพื่อนด้วยรหัสห้องด้านบน หรือกดเริ่มเล่นคนเดียวได้ทันที!</p>
+            <button id="start-game-btn" class="btn-primary">เริ่มเกม (นับถอยหลัง 5 วิ)</button>
+            <p id="waiting-host-text" class="muted hidden">⏳ รอเจ้าของห้องกดเริ่มเกม...</p>
+          </div>
+
+          <!-- Overlay จบรอบ + คะแนนของคุณ + คนที่ได้คะแนนมากกว่า -->
+          <div id="gameover-overlay" class="overlay hidden">
+            <h2 id="gameover-title">จบรอบแล้ว!</h2>
+            <div id="winner-banner" class="winner-banner hidden"></div>
+
+            <div class="gameover-board">
+              <div class="your-score-card">
+                <span class="card-label">คะแนนของคุณในรอบนี้</span>
+                <div class="your-score-row">
+                  <strong id="your-name-display">-</strong>
+                  <span id="your-score-display" class="score-pill">0 คะแนน</span>
+                </div>
+              </div>
+
+              <div class="higher-scores-section">
+                <div class="section-title">🏆 คนที่ได้คะแนนมากกว่าคุณ (ทั้งเซิร์ฟเวอร์)</div>
+                <ul id="higher-scores-list" class="higher-scores-list"></ul>
+              </div>
+            </div>
+
+            <button id="replay-btn" class="btn-primary">เล่นรอบใหม่</button>
+            <p id="replay-waiting-text" class="muted hidden">⏳ รอเจ้าของห้องกดเริ่มรอบใหม่...</p>
+          </div>
+        </div>
+
+        <!-- ปุ่มบังคับสำหรับมือถือ / หน้าจอสัมผัส (Touch D-Pad) -->
+        <div class="touch-controls" aria-label="ปุ่มบังคับทิศทางสำหรับมือถือ">
+          <div class="dpad-row">
+            <button class="dpad-btn" data-dir="up" type="button" aria-label="ขึ้น">⬆️</button>
+          </div>
+          <div class="dpad-row">
+            <button class="dpad-btn" data-dir="left" type="button" aria-label="ซ้าย">⬅️</button>
+            <button class="dpad-btn" data-dir="down" type="button" aria-label="ลง">⬇️</button>
+            <button class="dpad-btn" data-dir="right" type="button" aria-label="ขวา">➡️</button>
+          </div>
+        </div>
+
+        <footer class="controls-hint">
+          <span>W (ขึ้น) • S (ลง) • A (ซ้าย) • D (ขวา) — ใช้ได้ทั้งคีย์บอร์ดไทยและอังกฤษ</span>
+          <span>•</span>
+          <span>⬆️⬇️⬅️➡️ ปุ่มลูกศร</span>
+        </footer>
+      </div>
+
+      <!-- แถบด้านข้าง: รายชื่อผู้เล่นในห้องสด -->
+      <aside class="sidebar">
+        <div class="panel sidebar-card">
+          <h3>👥 ผู้เล่นในห้อง (<span id="player-count">0</span>/8)</h3>
+          <ul id="room-players-list" class="players-list"></ul>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>
