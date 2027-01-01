@@ -99,9 +99,15 @@ const client = {
   isHost: false,
   status: "lobby", // "lobby" | "countdown" | "running" | "gameover"
   gridSize: 24,
+  tickMs: 100,
   apples: [],
   powerUps: [],
   players: [],
+  prevSnakes: new Map(),
+  lastStateAt: performance.now(),
+  desiredDir: null,
+  pingMs: null,
+  pingTimerId: null,
   lastMyScore: 0,
   lastMyAlive: false,
 };
@@ -150,10 +156,18 @@ function connectWebSocket() {
 
   ws.addEventListener("open", () => {
     statusDotEl.className = "status-dot connected";
-    statusTextEl.textContent = "เชื่อมต่อเซิร์ฟเวอร์แล้ว";
+    statusTextEl.textContent = "เชื่อมต่อแล้ว";
+    clearInterval(client.pingTimerId);
+    const sendPing = () => {
+      sendMsg({ type: "ping_rtt", t: performance.now() });
+    };
+    sendPing();
+    client.pingTimerId = setInterval(sendPing, 3000);
   });
 
   ws.addEventListener("close", () => {
+    clearInterval(client.pingTimerId);
+    client.pingMs = null;
     statusDotEl.className = "status-dot disconnected";
     statusTextEl.textContent = "การเชื่อมต่อขาดหาย กำลังเชื่อมต่อใหม่...";
     // รีเซ็ตสถานะหน้าห้องเพื่อไม่ให้ค้างหน้าจอหลังเน็ตหลุด
@@ -187,6 +201,14 @@ function sendMsg(payload) {
 }
 
 function handleServerMessage(msg) {
+  if (msg.type === "pong_rtt") {
+    if (typeof msg.t === "number") {
+      client.pingMs = Math.max(1, Math.round(performance.now() - msg.t));
+      statusTextEl.textContent = `เชื่อมต่อแล้ว (${client.pingMs} ms)`;
+    }
+    return;
+  }
+
   if (msg.type === "welcome") {
     client.playerId = msg.playerId;
     return;
@@ -240,6 +262,7 @@ function handleServerMessage(msg) {
 
     if (msg.seconds > 0) {
       client.status = "countdown";
+      client.desiredDir = null;
       const me = client.players.find((p) => p.id === client.playerId);
       client.lastMyScore = me ? me.score : 0;
       client.lastMyAlive = Boolean(me && me.alive);
@@ -261,8 +284,22 @@ function handleServerMessage(msg) {
     const prevScore = client.lastMyScore;
     const prevAlive = client.lastMyAlive;
 
+    // เก็บตำแหน่งงูเฟรมก่อนหน้าไว้ทำ 60 FPS Smooth Interpolation
+    const nextPrevSnakes = new Map();
+    for (const oldP of client.players) {
+      if (oldP.alive && Array.isArray(oldP.snake) && oldP.snake.length > 0) {
+        nextPrevSnakes.set(
+          oldP.id,
+          oldP.snake.map((s) => ({ x: s.x, y: s.y }))
+        );
+      }
+    }
+    client.prevSnakes = nextPrevSnakes;
+    client.lastStateAt = performance.now();
+
     client.status = msg.status;
     client.gridSize = msg.gridSize || 24;
+    if (msg.tickMs) client.tickMs = msg.tickMs;
     client.apples = msg.apples || [];
     client.powerUps = msg.powerUps || [];
     client.players = msg.players || [];
@@ -533,6 +570,12 @@ function drawBoard() {
   const tileSize = canvas.width / client.gridSize;
   drawGrid(tileSize);
 
+  const now = performance.now();
+  const alpha =
+    client.status === "running"
+      ? Math.max(0, Math.min(1, (now - client.lastStateAt) / Math.max(40, client.tickMs)))
+      : 1;
+
   for (const apple of client.apples) {
     drawGreenApple(apple.x, apple.y, tileSize);
   }
@@ -547,8 +590,23 @@ function drawBoard() {
     if (!p.alive || !Array.isArray(p.snake) || p.snake.length === 0) continue;
     const headColor = p.palette ? p.palette.head : "#22d3ee";
     const bodyColor = p.palette ? p.palette.body : "#34d399";
+    const prevSnake = client.prevSnakes.get(p.id);
 
-    p.snake.forEach((seg, index) => {
+    const interpSegments = p.snake.map((seg, index) => {
+      if (!prevSnake || prevSnake.length === 0 || alpha >= 1) {
+        return { x: seg.x, y: seg.y };
+      }
+      const prevSeg = prevSnake[Math.min(index, prevSnake.length - 1)];
+      if (Math.abs(seg.x - prevSeg.x) > 1 || Math.abs(seg.y - prevSeg.y) > 1) {
+        return { x: seg.x, y: seg.y };
+      }
+      return {
+        x: prevSeg.x + (seg.x - prevSeg.x) * alpha,
+        y: prevSeg.y + (seg.y - prevSeg.y) * alpha,
+      };
+    });
+
+    interpSegments.forEach((seg, index) => {
       const pad = 2;
       const x = seg.x * tileSize + pad;
       const y = seg.y * tileSize + pad;
@@ -567,8 +625,32 @@ function drawBoard() {
       ctx.restore();
     });
 
+    // วาดตาและทิศหัวงู (หันทันที 0ms เมื่อผู้เล่นกดปุ่ม)
+    const head = interpSegments[0];
+    let dirX = 0;
+    let dirY = 0;
+    if (p.id === client.playerId && client.desiredDir) {
+      const dMap = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+      [dirX, dirY] = dMap[client.desiredDir] || [0, 0];
+    } else if (p.snake.length > 1) {
+      dirX = Math.sign(p.snake[0].x - p.snake[1].x);
+      dirY = Math.sign(p.snake[0].y - p.snake[1].y);
+    }
+    const hcx = head.x * tileSize + tileSize / 2;
+    const hcy = head.y * tileSize + tileSize / 2;
+    const eyeForward = tileSize * 0.18;
+    const eyeSpread = tileSize * 0.18;
+    const perpX = -dirY;
+    const perpY = dirX;
+    ctx.save();
+    ctx.fillStyle = "#06131c";
+    ctx.beginPath();
+    ctx.arc(hcx + dirX * eyeForward + perpX * eyeSpread, hcy + dirY * eyeForward + perpY * eyeSpread, 2.3, 0, Math.PI * 2);
+    ctx.arc(hcx + dirX * eyeForward - perpX * eyeSpread, hcy + dirY * eyeForward - perpY * eyeSpread, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
     // ป้ายชื่อบนหัวงู
-    const head = p.snake[0];
     const labelX = head.x * tileSize + tileSize / 2;
     const labelY = Math.max(12, head.y * tileSize - 5);
     ctx.save();
@@ -581,6 +663,12 @@ function drawBoard() {
     ctx.fillText(p.name, labelX, labelY);
     ctx.restore();
   }
+}
+
+// ลูปวาด 60 FPS ต่อเนื่องเพื่อให้งูเลื้อยลื่นไหลแบบ Real-time
+function renderLoop() {
+  drawBoard();
+  requestAnimationFrame(renderLoop);
 }
 
 // === ปุ่มควบคุม W/A/S/D (ทั้งคีย์บอร์ดไทย-อังกฤษ) + ลูกศร ===
@@ -614,17 +702,18 @@ window.addEventListener("keydown", (e) => {
   if (document.activeElement && document.activeElement.tagName === "INPUT") {
     return;
   }
-  if (client.status !== "running") return;
+  if (client.status !== "running" && client.status !== "countdown") return;
 
   const dir = CODE_DIR_MAP[e.code] || KEY_DIR_MAP[e.key];
   if (!dir) return;
   e.preventDefault();
-  sendMsg({ type: "input", dir });
+  sendDirectionInput(dir);
 });
 
 // === ปุ่มสัมผัสสำหรับมือถือ (Touch D-Pad) + ปัดนิ้วบนกระดาน (Swipe) ===
 function sendDirectionInput(dir) {
-  if (client.status !== "running" || !dir) return;
+  if ((client.status !== "running" && client.status !== "countdown") || !dir) return;
+  client.desiredDir = dir;
   sendMsg({ type: "input", dir });
 }
 
@@ -718,5 +807,5 @@ leaveRoomBtn.addEventListener("click", () => {
   sendMsg({ type: "leave_room" });
 });
 
-drawBoard();
+renderLoop();
 connectWebSocket();
