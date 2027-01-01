@@ -6,7 +6,7 @@ const { WebSocketServer } = require("ws");
 
 const PORT = Number(process.env.PORT) || 3000;
 const GRID_SIZE = 24;
-const TICK_MS = 110;
+const TICK_MS = 100;
 const COUNTDOWN_SECONDS = 5;
 const MAX_PLAYERS_PER_ROOM = 8;
 const MAX_ROOMS = 500;
@@ -231,6 +231,7 @@ function serializeGameState(room) {
     type: "game_state",
     status: room.status,
     gridSize: GRID_SIZE,
+    tickMs: TICK_MS,
     apples: room.apples,
     powerUps: (room.powerUps || []).map((item) => ({
       type: item.type,
@@ -518,7 +519,11 @@ app.get("/api/health", (_req, res) => {
 });
 
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server, maxPayload: WS_MAX_PAYLOAD_BYTES });
+const wss = new WebSocketServer({
+  server,
+  maxPayload: WS_MAX_PAYLOAD_BYTES,
+  perMessageDeflate: false, // ปิดการบีบอัดเพื่อลดความหน่วง (Latency) ในเกม Real-time
+});
 
 // Heartbeat ป้องกัน Half-open Socket และ Timer Leak
 const heartbeatInterval = setInterval(() => {
@@ -537,13 +542,18 @@ const heartbeatInterval = setInterval(() => {
 }, WS_HEARTBEAT_MS);
 heartbeatInterval.unref();
 
-wss.on("connection", (ws) => {
+wss.on("connection", (ws, req) => {
+  // เปิด TCP_NODELAY เพื่อส่งแพ็กเก็ตเกมทันทีโดยไม่รอ Nagle buffer
+  if (req && req.socket && typeof req.socket.setNoDelay === "function") {
+    req.socket.setNoDelay(true);
+  }
+
   ws.isAlive = true;
   ws.on("pong", () => {
     ws.isAlive = true;
   });
 
-  // Rate limiter อย่างง่ายต่อ 1 socket (สูงสุด 30 ข้อความ/วินาที)
+  // Rate limiter อย่างง่ายต่อ 1 socket (สูงสุด 60 ข้อความ/วินาที สำหรับกดปุ่มเร็ว)
   let msgCount = 0;
   let msgWindowStart = Date.now();
 
@@ -576,7 +586,7 @@ wss.on("connection", (ws) => {
       msgWindowStart = now;
       msgCount = 0;
     }
-    if (++msgCount > 30) return;
+    if (++msgCount > 60) return;
 
     let msg;
     try {
@@ -673,9 +683,15 @@ wss.on("connection", (ws) => {
       return;
     }
 
+    if (msg.type === "ping_rtt") {
+      return sendJson(ws, { type: "pong_rtt", t: msg.t });
+    }
+
     if (msg.type === "input") {
       const room = rooms.get(player.roomCode);
-      if (!room || room.status !== "running" || !player.alive) return;
+      if (!room || (room.status !== "running" && room.status !== "countdown") || !player.alive) {
+        return;
+      }
 
       if (typeof msg.dir !== "string" || !Object.hasOwn(DIRECTIONS, msg.dir)) return;
       const nextDir = DIRECTIONS[msg.dir];
