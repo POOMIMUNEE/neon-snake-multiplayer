@@ -633,6 +633,7 @@ document.querySelectorAll(".dpad-btn").forEach((btn) => {
   const handlePress = (e) => {
     e.preventDefault();
     btn.classList.add("active");
+    if (navigator.vibrate) navigator.vibrate(12);
     sendDirectionInput(dir);
     setTimeout(() => btn.classList.remove("active"), 120);
   };
