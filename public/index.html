@@ -116,15 +116,26 @@
           </div>
         </div>
 
-        <!-- ปุ่มบังคับสำหรับมือถือ / หน้าจอสัมผัส (Touch D-Pad) -->
+        <!-- ปุ่มบังคับสำหรับมือถือ / หน้าจอสัมผัส (Touch D-Pad ขนาดใหญ่กดง่าย) -->
         <div class="touch-controls" aria-label="ปุ่มบังคับทิศทางสำหรับมือถือ">
-          <div class="dpad-row">
-            <button class="dpad-btn" data-dir="up" type="button" aria-label="ขึ้น">⬆️</button>
-          </div>
-          <div class="dpad-row">
-            <button class="dpad-btn" data-dir="left" type="button" aria-label="ซ้าย">⬅️</button>
-            <button class="dpad-btn" data-dir="down" type="button" aria-label="ลง">⬇️</button>
-            <button class="dpad-btn" data-dir="right" type="button" aria-label="ขวา">➡️</button>
+          <div class="dpad-grid">
+            <button class="dpad-btn dpad-up" data-dir="up" type="button" aria-label="ขึ้น">
+              <span class="dpad-arrow">▲</span>
+              <span class="dpad-label">ขึ้น</span>
+            </button>
+            <button class="dpad-btn dpad-left" data-dir="left" type="button" aria-label="ซ้าย">
+              <span class="dpad-arrow">◀</span>
+              <span class="dpad-label">ซ้าย</span>
+            </button>
+            <div class="dpad-center" aria-hidden="true">🐍</div>
+            <button class="dpad-btn dpad-right" data-dir="right" type="button" aria-label="ขวา">
+              <span class="dpad-arrow">▶</span>
+              <span class="dpad-label">ขวา</span>
+            </button>
+            <button class="dpad-btn dpad-down" data-dir="down" type="button" aria-label="ลง">
+              <span class="dpad-arrow">▼</span>
+              <span class="dpad-label">ลง</span>
+            </button>
           </div>
         </div>
 
