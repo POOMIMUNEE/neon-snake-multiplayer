@@ -546,41 +546,127 @@ input[type="text"]:focus {
 
 .touch-controls {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  margin-top: 4px;
-  user-select: none;
-  touch-action: manipulation;
-}
-
-.dpad-row {
-  display: flex;
-  gap: 10px;
   justify-content: center;
+  width: 100%;
+  margin-top: 8px;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
 }
 
-.dpad-btn {
-  width: 62px;
-  height: 54px;
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  background: linear-gradient(180deg, #1d2848 0%, #121a32 100%);
-  color: var(--text);
-  font-size: 1.35rem;
-  cursor: pointer;
+.dpad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-areas:
+    ". up ."
+    "left center right"
+    ". down .";
+  gap: 10px;
+  width: 100%;
+  max-width: 320px;
+  padding: 12px;
+  border-radius: 22px;
+  background: rgba(19, 26, 48, 0.72);
+  border: 1px solid rgba(34, 211, 238, 0.22);
+}
+
+.dpad-up { grid-area: up; }
+.dpad-left { grid-area: left; }
+.dpad-center {
+  grid-area: center;
   display: grid;
   place-items: center;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-  transition: transform 0.08s ease, border-color 0.12s ease, background 0.12s ease;
+  font-size: 1.5rem;
+  opacity: 0.45;
+  pointer-events: none;
+}
+.dpad-right { grid-area: right; }
+.dpad-down { grid-area: down; }
+
+.dpad-btn {
+  min-height: 74px;
+  width: 100%;
+  border-radius: 18px;
+  border: 2px solid rgba(34, 211, 238, 0.35);
+  background: linear-gradient(180deg, #213058 0%, #131c36 100%);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition: transform 0.06s ease, border-color 0.1s ease, background 0.1s ease, box-shadow 0.1s ease;
   -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+
+.dpad-arrow {
+  font-size: 1.75rem;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.dpad-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
 }
 
 .dpad-btn:active,
 .dpad-btn.active {
   transform: scale(0.93);
-  border-color: var(--accent);
-  background: rgba(34, 211, 238, 0.22);
+  border-color: #bef264;
+  background: linear-gradient(180deg, rgba(34, 211, 238, 0.35) 0%, rgba(52, 211, 153, 0.25) 100%);
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.45);
+}
+
+.dpad-btn:active .dpad-arrow,
+.dpad-btn.active .dpad-arrow,
+.dpad-btn:active .dpad-label,
+.dpad-btn.active .dpad-label {
+  color: #ffffff;
+}
+
+@media (max-width: 640px) {
+  body {
+    padding: 10px;
+  }
+
+  .app {
+    gap: 10px;
+  }
+
+  .header {
+    padding: 10px 14px;
+  }
+
+  .title-group h1 {
+    font-size: 1.05rem;
+  }
+
+  .room-bar {
+    padding: 8px 12px;
+  }
+
+  .dpad-grid {
+    max-width: 340px;
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .dpad-btn {
+    min-height: 80px;
+  }
+
+  .dpad-arrow {
+    font-size: 1.95rem;
+  }
+
+  .dpad-label {
+    font-size: 0.82rem;
+  }
 }
 
 .controls-hint {
