@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Neon Snake Multiplayer</title>
-  <meta name="description" content="เกมงู Real-time Multiplayer แย่งแอปเปิลสีเขียวและแอปเปิลทอง แข่งกับเพื่อนผ่านเบราว์เซอร์ได้ทันที!" />
+  <title>Neon Snake — อันดับคะแนนสูงสุดตลอดกาล</title>
+  <meta name="description" content="เกมงูนีออน เล่นลื่น 60 FPS พร้อมบันทึกสถิติคะแนนสูงสุดตลอดกาล!" />
   <meta name="theme-color" content="#0b1020" />
 
   <!-- PWA & ไอคอนสำหรับเพิ่มลงหน้าจอโฮมมือถือ (iOS + Android) -->
@@ -18,8 +18,8 @@
   <meta name="mobile-web-app-capable" content="yes" />
 
   <!-- รูปพรีวิวเมื่อแชร์ลิงก์ใน LINE / Messenger / Facebook -->
-  <meta property="og:title" content="🐍 Neon Snake Multiplayer" />
-  <meta property="og:description" content="เข้ามาเล่นเกมงูแข่งกับเพื่อนแบบ Real-time ผ่านเบราว์เซอร์!" />
+  <meta property="og:title" content="🐍 Neon Snake" />
+  <meta property="og:description" content="เกมงูนีออน เล่นคนเดียว 60 FPS แข่งทำลายสถิติคะแนนสูงสุดตลอดกาล!" />
   <meta property="og:type" content="website" />
   <meta property="og:image" content="https://neon-snake-multiplayer-production.up.railway.app/icon-512.png" />
 
@@ -29,93 +29,55 @@
   <main class="app">
     <header class="header">
       <div class="title-group">
-        <h1>🐍 NEON SNAKE MULTIPLAYER</h1>
-        <span class="badge">Level 2 · Real-time WebSocket</span>
+        <h1>🐍 NEON SNAKE</h1>
+        <span class="badge">Single Player · บันทึกสถิติสูงสุดตลอดกาล</span>
       </div>
       <div class="header-right">
-        <button id="sound-toggle-btn" class="btn-small" type="button" title="เปิด/ปิดเสียงเอฟเฟกต์">🔊 เสียง: เปิด</button>
-        <div class="conn-status">
-          <span id="status-dot" class="status-dot"></span>
-          <span id="status-text">กำลังเชื่อมต่อ...</span>
+        <div class="hud-stats">
+          <div class="stat-pill">
+            <span class="stat-label">คะแนน</span>
+            <strong id="score">0</strong>
+          </div>
+          <div class="stat-pill stat-crown">
+            <span class="stat-label">👑 สูงสุด</span>
+            <strong id="top-score">0</strong>
+          </div>
         </div>
+        <button id="pause-btn" class="btn-small hidden" type="button" title="หยุดชั่วคราว (Space)">⏸️ หยุด</button>
+        <button id="sound-toggle-btn" class="btn-small" type="button" title="เปิด/ปิดเสียงเอฟเฟกต์">🔊 เสียง</button>
       </div>
     </header>
 
-    <!-- หน้าจอเข้าห้อง (Lobby Entry) -->
-    <section id="entry-panel" class="panel">
-      <h2>เข้าสู่สนามแข่ง</h2>
-      <p class="subtext">ตั้งชื่อของคุณ แล้วสร้างห้องใหม่หรือใส่รหัสห้องเพื่อเล่นกับเพื่อนพร้อมกัน!</p>
-
-      <div class="field">
-        <label for="player-name-input">ชื่อผู้เล่น</label>
-        <input
-          id="player-name-input"
-          type="text"
-          maxlength="20"
-          placeholder="เช่น บอล, แอน, พี่งู..."
-          autocomplete="off"
-        />
-      </div>
-
-      <div class="entry-actions">
-        <button id="create-room-btn" class="btn-primary">สร้างห้องใหม่</button>
-        <div class="divider"><span>หรือ</span></div>
-        <div class="join-row">
-          <input
-            id="room-code-input"
-            type="text"
-            maxlength="6"
-            placeholder="รหัสห้อง (เช่น AB12)"
-            autocomplete="off"
-          />
-          <button id="join-room-btn" class="btn-secondary">เข้าร่วมห้อง</button>
-        </div>
-      </div>
-
-      <p id="entry-error" class="error-text hidden"></p>
-    </section>
-
-    <!-- หน้าจอในห้อง + สนามแข่ง -->
-    <section id="game-section" class="game-layout hidden">
+    <section class="game-layout">
       <div class="board-column">
-        <div class="room-bar">
-          <div class="room-info">
-            <span class="label">รหัสห้อง</span>
-            <strong id="room-code-display">----</strong>
-          </div>
-          <div class="room-bar-actions">
-            <button id="copy-link-btn" class="btn-small">📋 คัดลอกลิงก์ชวนเพื่อน</button>
-            <button id="leave-room-btn" class="btn-small btn-danger">ออกจากห้อง</button>
-          </div>
-        </div>
-
-        <div id="spectator-banner" class="spectator-banner hidden">
-          👻 คุณชนแล้ว! กำลังดูเพื่อนเล่นต่อจนจบรอบ...
-        </div>
-
         <div class="board-wrapper">
-          <canvas id="game-canvas" width="528" height="528" aria-label="กระดานเกมงู Multiplayer"></canvas>
+          <canvas id="game-canvas" width="480" height="480" aria-label="กระดานเกมงู"></canvas>
 
           <!-- นับถอยหลัง 5 วินาที -->
           <div id="countdown-overlay" class="countdown-overlay hidden">
-            <span class="countdown-label">เตรียมพร้อม! ทุกคนเริ่มใน</span>
+            <span class="countdown-label">เตรียมพร้อม!</span>
             <div id="countdown-number" class="countdown-number">5</div>
           </div>
 
-          <!-- Overlay ห้องรอเริ่มเกม -->
-          <div id="lobby-overlay" class="overlay">
-            <h2>รอเริ่มเกม</h2>
-            <p id="lobby-hint">ชวนเพื่อนด้วยรหัสห้องด้านบน หรือกดเริ่มเล่นคนเดียวได้ทันที!</p>
-            <button id="start-game-btn" class="btn-primary">เริ่มเกม (นับถอยหลัง 5 วิ)</button>
-            <p id="waiting-host-text" class="muted hidden">⏳ รอเจ้าของห้องกดเริ่มเกม...</p>
-          </div>
+          <!-- Overlay เริ่มเกม / หยุดชั่วคราว / จบเกม -->
+          <div id="overlay" class="overlay">
+            <h2 id="overlay-title">พร้อมทำลายสถิติหรือยัง?</h2>
+            <p id="overlay-subtitle">กินแอปเปิลสีเขียว (+10) และแอปเปิลสีทอง (+30)<br />คะแนนสูงสุดของคุณจะถูกบันทึกไว้ตลอดกาล</p>
 
-          <!-- Overlay จบรอบ + คะแนนของคุณ + คนที่ได้คะแนนมากกว่า -->
-          <div id="gameover-overlay" class="overlay hidden">
-            <h2 id="gameover-title">จบรอบแล้ว!</h2>
-            <div id="winner-banner" class="winner-banner hidden"></div>
+            <div id="record-banner" class="winner-banner hidden"></div>
 
-            <div class="gameover-board">
+            <div id="player-name-box" class="player-name-box">
+              <label for="player-name-input">ชื่อผู้เล่น (สำหรับบันทึกอันดับ)</label>
+              <input
+                id="player-name-input"
+                type="text"
+                maxlength="20"
+                placeholder="ใส่ชื่อของคุณ..."
+                autocomplete="off"
+              />
+            </div>
+
+            <div id="gameover-board" class="gameover-board hidden">
               <div class="your-score-card">
                 <span class="card-label">คะแนนของคุณในรอบนี้</span>
                 <div class="your-score-row">
@@ -125,13 +87,12 @@
               </div>
 
               <div class="higher-scores-section">
-                <div class="section-title">🏆 คนที่ได้คะแนนมากกว่าคุณ (ทั้งเซิร์ฟเวอร์)</div>
+                <div class="section-title">🏆 คนที่ได้คะแนนมากกว่าคุณ (สถิติสูงสุดตลอดกาล)</div>
                 <ul id="higher-scores-list" class="higher-scores-list"></ul>
               </div>
             </div>
 
-            <button id="replay-btn" class="btn-primary">เล่นรอบใหม่</button>
-            <p id="replay-waiting-text" class="muted hidden">⏳ รอเจ้าของห้องกดเริ่มรอบใหม่...</p>
+            <button id="start-btn" class="btn-primary">เริ่มเกม (นับถอยหลัง 5 วิ)</button>
           </div>
         </div>
 
@@ -159,17 +120,24 @@
         </div>
 
         <footer class="controls-hint">
-          <span>W (ขึ้น) • S (ลง) • A (ซ้าย) • D (ขวา) — ใช้ได้ทั้งคีย์บอร์ดไทยและอังกฤษ</span>
+          <span>W (ขึ้น) • S (ลง) • A (ซ้าย) • D (ขวา) ไทย/อังกฤษ</span>
           <span>•</span>
           <span>⬆️⬇️⬅️➡️ ปุ่มลูกศร</span>
+          <span>•</span>
+          <span>Space: หยุด/เล่นต่อ</span>
         </footer>
       </div>
 
-      <!-- แถบด้านข้าง: รายชื่อผู้เล่นในห้องสด -->
+      <!-- แถบด้านข้าง: กระดานคะแนนสูงสุดตลอดกาล (Global All-Time High Scores) -->
       <aside class="sidebar">
         <div class="panel sidebar-card">
-          <h3>👥 ผู้เล่นในห้อง (<span id="player-count">0</span>/8)</h3>
-          <ul id="room-players-list" class="players-list"></ul>
+          <div class="sidebar-header">
+            <h3>🏆 อันดับคะแนนสูงสุดตลอดกาล</h3>
+            <span id="leaderboard-status" class="sync-badge">ออนไลน์</span>
+          </div>
+          <ul id="global-leaderboard-list" class="players-list">
+            <li class="muted-row">กำลังโหลดอันดับ...</li>
+          </ul>
         </div>
       </aside>
     </section>
